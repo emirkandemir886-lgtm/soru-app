@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Soru Sistemi</title>
+
+  <link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#007bff">
+
+  <style>
+    body {
+      font-family: Arial;
+      text-align: center;
+      background: #f5f5f5;
+    }
+
+    .kart {
+      background: white;
+      padding: 20px;
+      margin: 40px auto;
+      width: 350px;
+      border-radius: 10px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+
+    img {
+      max-width: 100%;
+      border-radius: 10px;
+    }
+
+    button {
+      margin: 6px;
+      padding: 10px 12px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      background: #007bff;
+      color: white;
+    }
+
+    input {
+      margin: 5px;
+      padding: 5px;
+      width: 80%;
+    }
+
+    #cevap { color: green; font-weight: bold; }
+    #durum { font-weight: bold; margin-top: 10px; }
+    #liste { margin-top: 15px; }
+  </style>
+</head>
+
+<body>
+
+<div class="kart">
+
+  <h3 id="soruBaslik"></h3>
+
+  <div id="soruAlani"></div>
+
+  <div>
+    <button onclick="goster()">Cevabı Göster</button>
+    <button onclick="sonraki()">Sonraki</button>
+    <button onclick="yanlis()">Yanlış</button>
+    <button onclick="yanlislariGoster()">Yanlışlar</button>
+    <button onclick="reset()">Sıfırla</button>
+    <button onclick="silmeToggle()">🗑️ Sil</button>
+  </div>
+
+  <p id="cevap"></p>
+  <p id="durum"></p>
+
+  <div id="liste"></div>
+
+  <hr>
+
+  <button onclick="formToggle()">➕ Soru Ekle</button>
+
+  <div id="form" style="display:none;">
+    <input id="yeniText" placeholder="Soru yaz (opsiyonel)">
+    <input type="file" id="yeniImg">
+
+    <input id="yeniCevapText" placeholder="Cevap yaz (opsiyonel)">
+    <input type="file" id="yeniCevapImg">
+
+    <button onclick="soruEkle()">Ekle</button>
+  </div>
+
+  <div id="silmePanel" style="display:none; margin-top:10px;">
+    <h4>Soru Sil</h4>
+    <div id="silmeListe"></div>
+  </div>
+
+</div>
+
+<script>
+
+let sorular = JSON.parse(localStorage.getItem("sorular")) || [
+  { soruText: "Soru 1", soruImg: "", cevapText: "42", cevapImg: "" },
+  { soruText: "Soru 2", soruImg: "", cevapText: "15", cevapImg: "" }
+];
+
+let index = 0;
+let yanlislar = JSON.parse(localStorage.getItem("yanlislar")) || [];
+let yanlisAcik = false;
+
+// 🔥 ID’leri düzenle (PROFESYONEL KISIM)
+function fixIDs() {
+  sorular.forEach((s, i) => s.id = i + 1);
+}
+fixIDs();
+
+// ---------------- INIT ----------------
+function init() {
+  renderSoru();
+  soruBasligi();
+  silmeListe();
+}
+init();
+
+// ---------------- RENDER ----------------
+function renderSoru() {
+
+  if (sorular.length === 0) {
+    document.getElementById("soruAlani").innerHTML = "Soru yok";
+    return;
+  }
+
+  let s = sorular[index];
+
+  let area = document.getElementById("soruAlani");
+  area.innerHTML = "";
+
+  if (s.soruText) area.innerHTML += `<h3>${s.soruText}</h3>`;
+  if (s.soruImg) area.innerHTML += `<img src="${s.soruImg}">`;
+
+  document.getElementById("cevap").innerHTML = "";
+  document.getElementById("durum").innerText = "";
+}
+
+// ---------------- CEVAP ----------------
+function goster() {
+  let s = sorular[index];
+
+  let out = "";
+
+  if (s.cevapText) out += `<div>${s.cevapText}</div>`;
+  if (s.cevapImg) out += `<img src="${s.cevapImg}" style="margin-top:10px;">`;
+
+  document.getElementById("cevap").innerHTML = out || "Cevap yok";
+}
+
+// ---------------- SONRAKI ----------------
+function sonraki() {
+  if (sorular.length === 0) return;
+
+  index++;
+  if (index >= sorular.length) index = 0;
+
+  renderSoru();
+  soruBasligi();
+}
+
+// ---------------- YANLIŞ ----------------
+function yanlis() {
+
+  let siraNo = index + 1;
+
+  let k = yanlislar.find(x => x.id === siraNo);
+
+  if (k) k.yanlisSayisi++;
+  else yanlislar.push({ id: siraNo, yanlisSayisi: 1 });
+
+  localStorage.setItem("yanlislar", JSON.stringify(yanlislar));
+
+  document.getElementById("durum").innerText = "❌ Kaydedildi";
+}
+
+// ---------------- YANLIŞLAR ----------------
+function yanlislariGoster() {
+
+  let l = document.getElementById("liste");
+
+  if (yanlisAcik) {
+    l.innerHTML = "";
+    yanlisAcik = false;
+    return;
+  }
+
+  l.innerHTML = "";
+
+  if (yanlislar.length === 0) {
+    l.innerHTML = "Hiç yanlış yok 👍";
+  } else {
+    yanlislar.forEach(x => {
+      l.innerHTML += `Soru ${x.id} - ${x.yanlisSayisi}<br>`;
+    });
+  }
+
+  yanlisAcik = true;
+}
+
+// ---------------- RESET ----------------
+function reset() {
+  localStorage.removeItem("yanlislar");
+  yanlislar = [];
+  document.getElementById("liste").innerHTML = "";
+}
+
+// ---------------- BAŞLIK ----------------
+function soruBasligi() {
+  document.getElementById("soruBaslik").innerText =
+    sorular.length ? "Soru " + (index + 1) : "Soru Yok";
+}
+
+// ---------------- FORM ----------------
+function formToggle() {
+  let f = document.getElementById("form");
+  f.style.display = (f.style.display === "none") ? "block" : "none";
+}
+
+// ---------------- SORU EKLE ----------------
+function soruEkle() {
+
+  let text = document.getElementById("yeniText").value;
+  let imgFile = document.getElementById("yeniImg").files[0];
+
+  let cevapText = document.getElementById("yeniCevapText").value;
+  let cevapImgFile = document.getElementById("yeniCevapImg").files[0];
+
+  let yeni = {
+    soruText: text || "",
+    soruImg: "",
+    cevapText: cevapText || "",
+    cevapImg: ""
+  };
+
+  let done = 0;
+
+  function check() {
+    done++;
+    if (done === 2 || (!imgFile && !cevapImgFile)) {
+
+      sorular.push(yeni);
+
+      fixIDs(); // 🔥 numaralandır
+
+      localStorage.setItem("sorular", JSON.stringify(sorular));
+
+      index = sorular.length - 1;
+
+      renderSoru();
+      soruBasligi();
+      silmeListe();
+    }
+  }
+
+  if (imgFile) {
+    let r1 = new FileReader();
+    r1.onload = e => { yeni.soruImg = e.target.result; check(); };
+    r1.readAsDataURL(imgFile);
+  } else check();
+
+  if (cevapImgFile) {
+    let r2 = new FileReader();
+    r2.onload = e => { yeni.cevapImg = e.target.result; check(); };
+    r2.readAsDataURL(cevapImgFile);
+  } else check();
+}
+
+// ---------------- SİLME ----------------
+function silmeToggle() {
+  let p = document.getElementById("silmePanel");
+  p.style.display = (p.style.display === "none") ? "block" : "none";
+  silmeListe();
+}
+
+function silmeListe() {
+  let d = document.getElementById("silmeListe");
+  d.innerHTML = "";
+
+  sorular.forEach((s, i) => {
+    d.innerHTML += `
+      Soru ${i + 1}
+      <button onclick="soruSil(${i})" style="background:red;">Sil</button><br>
+    `;
+  });
+}
+
+function soruSil(i) {
+
+  sorular.splice(i, 1);
+
+  fixIDs(); // 🔥 yeniden düzenle
+
+  localStorage.setItem("sorular", JSON.stringify(sorular));
+
+  if (index >= sorular.length) index = 0;
+
+  renderSoru();
+  soruBasligi();
+  silmeListe();
+}
+
+</script>
+
+</body>
+</html>
