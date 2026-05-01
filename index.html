@@ -4,7 +4,7 @@
   <title>Soru Sistemi</title>
 
   <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#007bff">
+  <meta name="theme-color" content="#007bff">
 
   <style>
     body {
@@ -59,7 +59,8 @@
 
   <div>
     <button onclick="goster()">Cevabı Göster</button>
-    <button onclick="sonraki()">Sonraki</button>
+    <button onclick="onceki()">⬅️ Önceki</button>
+    <button onclick="sonraki()">➡️Sonraki</button>
     <button onclick="yanlis()">Yanlış</button>
     <button onclick="yanlislariGoster()">Yanlışlar</button>
     <button onclick="reset()">Sıfırla</button>
@@ -101,15 +102,17 @@ let sorular = JSON.parse(localStorage.getItem("sorular")) || [
 
 let index = 0;
 let yanlislar = JSON.parse(localStorage.getItem("yanlislar")) || [];
-let yanlisAcik = false;
 
-// 🔥 ID’leri düzenle (PROFESYONEL KISIM)
+let yanlisAcik = false;
+let cevapAcik = false;
+
+// ID düzenleme
 function fixIDs() {
   sorular.forEach((s, i) => s.id = i + 1);
 }
 fixIDs();
 
-// ---------------- INIT ----------------
+// INIT
 function init() {
   renderSoru();
   soruBasligi();
@@ -117,7 +120,7 @@ function init() {
 }
 init();
 
-// ---------------- RENDER ----------------
+// RENDER
 function renderSoru() {
 
   if (sorular.length === 0) {
@@ -126,30 +129,43 @@ function renderSoru() {
   }
 
   let s = sorular[index];
-
   let area = document.getElementById("soruAlani");
+
   area.innerHTML = "";
 
   if (s.soruText) area.innerHTML += `<h3>${s.soruText}</h3>`;
   if (s.soruImg) area.innerHTML += `<img src="${s.soruImg}">`;
 
+  // 🔥 EN KRİTİK FIX
   document.getElementById("cevap").innerHTML = "";
+  cevapAcik = false;
+
   document.getElementById("durum").innerText = "";
 }
 
-// ---------------- CEVAP ----------------
+// ✅ TOGGLE CEVAP
 function goster() {
-  let s = sorular[index];
 
+  let alan = document.getElementById("cevap");
+
+  if (cevapAcik) {
+    alan.innerHTML = "";
+    cevapAcik = false;
+    return;
+  }
+
+  let s = sorular[index];
   let out = "";
 
   if (s.cevapText) out += `<div>${s.cevapText}</div>`;
   if (s.cevapImg) out += `<img src="${s.cevapImg}" style="margin-top:10px;">`;
 
-  document.getElementById("cevap").innerHTML = out || "Cevap yok";
+  alan.innerHTML = out || "Cevap yok";
+
+  cevapAcik = true;
 }
 
-// ---------------- SONRAKI ----------------
+// SONRAKI
 function sonraki() {
   if (sorular.length === 0) return;
 
@@ -160,22 +176,22 @@ function sonraki() {
   soruBasligi();
 }
 
-// ---------------- YANLIŞ ----------------
+// YANLIŞ
 function yanlis() {
 
-  let siraNo = index + 1;
+  let id = sorular[index].id;
 
-  let k = yanlislar.find(x => x.id === siraNo);
+  let k = yanlislar.find(x => x.id === id);
 
   if (k) k.yanlisSayisi++;
-  else yanlislar.push({ id: siraNo, yanlisSayisi: 1 });
+  else yanlislar.push({ id, yanlisSayisi: 1 });
 
   localStorage.setItem("yanlislar", JSON.stringify(yanlislar));
 
   document.getElementById("durum").innerText = "❌ Kaydedildi";
 }
 
-// ---------------- YANLIŞLAR ----------------
+// YANLIŞLAR
 function yanlislariGoster() {
 
   let l = document.getElementById("liste");
@@ -199,26 +215,26 @@ function yanlislariGoster() {
   yanlisAcik = true;
 }
 
-// ---------------- RESET ----------------
+// RESET
 function reset() {
   localStorage.removeItem("yanlislar");
   yanlislar = [];
   document.getElementById("liste").innerHTML = "";
 }
 
-// ---------------- BAŞLIK ----------------
+// BAŞLIK
 function soruBasligi() {
   document.getElementById("soruBaslik").innerText =
     sorular.length ? "Soru " + (index + 1) : "Soru Yok";
 }
 
-// ---------------- FORM ----------------
+// FORM
 function formToggle() {
   let f = document.getElementById("form");
   f.style.display = (f.style.display === "none") ? "block" : "none";
 }
 
-// ---------------- SORU EKLE ----------------
+// EKLE
 function soruEkle() {
 
   let text = document.getElementById("yeniText").value;
@@ -234,15 +250,29 @@ function soruEkle() {
     cevapImg: ""
   };
 
+  // 🔥 HİÇ DOSYA YOKSA → direkt ekle (BUG FIX)
+  if (!imgFile && !cevapImgFile) {
+    sorular.push(yeni);
+    fixIDs();
+
+    localStorage.setItem("sorular", JSON.stringify(sorular));
+
+    index = sorular.length - 1;
+
+    renderSoru();
+    soruBasligi();
+    silmeListe();
+    return;
+  }
+
   let done = 0;
 
   function check() {
     done++;
-    if (done === 2 || (!imgFile && !cevapImgFile)) {
+    if (done === 2) {
 
       sorular.push(yeni);
-
-      fixIDs(); // 🔥 numaralandır
+      fixIDs();
 
       localStorage.setItem("sorular", JSON.stringify(sorular));
 
@@ -258,16 +288,20 @@ function soruEkle() {
     let r1 = new FileReader();
     r1.onload = e => { yeni.soruImg = e.target.result; check(); };
     r1.readAsDataURL(imgFile);
-  } else check();
+  } else {
+    done++; // 🔥 boşsa say ama check çağırma
+  }
 
   if (cevapImgFile) {
     let r2 = new FileReader();
     r2.onload = e => { yeni.cevapImg = e.target.result; check(); };
     r2.readAsDataURL(cevapImgFile);
-  } else check();
+  } else {
+    done++; // 🔥 boşsa say ama check çağırma
+  }
 }
 
-// ---------------- SİLME ----------------
+// SİLME
 function silmeToggle() {
   let p = document.getElementById("silmePanel");
   p.style.display = (p.style.display === "none") ? "block" : "none";
@@ -289,8 +323,7 @@ function silmeListe() {
 function soruSil(i) {
 
   sorular.splice(i, 1);
-
-  fixIDs(); // 🔥 yeniden düzenle
+  fixIDs();
 
   localStorage.setItem("sorular", JSON.stringify(sorular));
 
@@ -299,6 +332,17 @@ function soruSil(i) {
   renderSoru();
   soruBasligi();
   silmeListe();
+}
+
+function onceki() {
+  if (sorular.length === 0) return;
+
+  index--;
+
+  if (index < 0) index = sorular.length - 1;
+
+  renderSoru();
+  soruBasligi();
 }
 
 </script>
